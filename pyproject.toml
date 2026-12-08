@@ -1,0 +1,32 @@
+[project]
+name = "receipts"
+version = "0.2.0"
+description = "Highlight reel and box score from phone footage of pickup basketball."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Detection, training, and rendering. Analysis and eval stay pure Python.
+cv = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "supervision>=0.25",
+    "ultralytics>=8.3",
+    "trackers>=2.1",
+]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+receipts = "receipts.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["receipts*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+runs/
+frames/
+models/*.pt
+models/train/
+*.mp4
+.DS_Store
