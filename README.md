@@ -1,4 +1,4 @@
-# Receipts
+# Instants
 
 Phone footage of a pickup game goes in. A highlight reel of every make, and a box score, come out.
 
@@ -12,16 +12,16 @@ source .venv/bin/activate
 pip install -e ".[cv,dev]"
 
 # 1. Detect. Slow, cached. Re-run only when the video or the weights change.
-receipts frame game.mp4 --out runs/game
+Instants frame game.mp4 --out runs/game
 
 # 2. Name people. Open runs/game/players.jpg and edit runs/game/players.json.
 #    Several track ids can share one name. The box score adds them together.
 
 # 3. Analyze and render. This does not re-run the detector.
-receipts process runs/game
+Instants process runs/game
 
 # 4. Box score, computed from events.jsonl.
-receipts stats runs/game
+Instants stats runs/game
 ```
 
 `runs/game/` then holds:
@@ -38,25 +38,25 @@ receipts stats runs/game
 To measure a model and train the next one:
 
 ```bash
-receipts extract-frames game.mp4 --every 2.0 --out frames/ --detections runs/game/detections.json.gz
+Instants extract-frames game.mp4 --every 2.0 --out frames/ --detections runs/game/detections.json.gz
 # label the frames (below), export YOLO, then:
-receipts train data.yaml
-receipts frame game.mp4 --model models/best.pt --out runs/game
-receipts process runs/game
-receipts eval runs/game truth.csv
+Instants train data.yaml
+Instants frame game.mp4 --model models/best.pt --out runs/game
+Instants process runs/game
+Instants eval runs/game truth.csv
 ```
 
 `pytest` runs the shot logic, the box score, and eval matching on scripted ball flights. No footage and no GPU.
 
 ## The three passes
 
-`receipts frame` is the only pass that touches the model. Players are tracked with ByteTrack (`trackers.ByteTrackTracker`). The ball is the best detection in that frame, not a track. Classes are matched by name, so a checkpoint whose classes are `player`, `ball`, and `rim` drops in. A stock COCO checkpoint still finds `person` and `sports ball`; it will not find a rim, and `process` will say so.
+`Instants frame` is the only pass that touches the model. Players are tracked with ByteTrack (`trackers.ByteTrackTracker`). The ball is the best detection in that frame, not a track. Classes are matched by name, so a checkpoint whose classes are `player`, `ball`, and `rim` drops in. A stock COCO checkpoint still finds `person` and `sports ball`; it will not find a rim, and `process` will say so.
 
-`receipts process` reads `detections.json.gz` and writes `events.jsonl`. It locks one rim box (the median detection — the camera is sitting still), drops ball detections that teleport and come back, and fills gaps shorter than a fifth of a second. An attempt starts when the ball enters the zone above the rim while rising, having come from below the rim on that rise. A make is a downward crossing of the rim line inside the rim, followed by the ball clearing the bottom of the rim. A ball that crosses the line and kicks out is a miss. Holes, interpolated crossings, and balls on the edge of the rim are marked `uncertain`. The shooter is the last player holding the ball down at hand height before the rise. The rebounder is the first player to hold it after a miss.
+`Instants process` reads `detections.json.gz` and writes `events.jsonl`. It locks one rim box (the median detection — the camera is sitting still), drops ball detections that teleport and come back, and fills gaps shorter than a fifth of a second. An attempt starts when the ball enters the zone above the rim while rising, having come from below the rim on that rise. A make is a downward crossing of the rim line inside the rim, followed by the ball clearing the bottom of the rim. A ball that crosses the line and kicks out is a miss. Holes, interpolated crossings, and balls on the edge of the rim are marked `uncertain`. The shooter is the last player holding the ball down at hand height before the rise. The rebounder is the first player to hold it after a miss.
 
-`receipts stats` adds up `events.jsonl`. Field goals and rebounds are not stored anywhere else. Until a three-point line exists, every make is two points.
+`Instants stats` adds up `events.jsonl`. Field goals and rebounds are not stored anywhere else. Until a three-point line exists, every make is two points.
 
-Thresholds live in `receipts/config.py`, in seconds or rim widths, so they travel with the frame rate and with how far the camera is from the hoop.
+Thresholds live in `Instants/config.py`, in seconds or rim widths, so they travel with the frame rate and with how far the camera is from the hoop.
 
 ## Labeling
 
@@ -68,13 +68,13 @@ Classes, matched by name at inference, not by index:
 
 Draw the ball tight. The rim is the hoop, not the whole backboard. `frames/manifest.csv` marks which frames were saved because a shot was nearby (`source=shot`). Those are the ones worth getting right.
 
-`receipts extract-frames` never runs the detector. If a detection cache is already on disk it reuses it, finds the shot times with the same code as the box score, and keeps extra frames in a window around each shot (`shot_oversample_window_s` and `shot_oversample_every_s` in config). It looks for the cache at `<video_dir>/<stem>/detections.json.gz`, next to the video, or under `runs/<stem>/`. `--detections` points at a file directly.
+`Instants extract-frames` never runs the detector. If a detection cache is already on disk it reuses it, finds the shot times with the same code as the box score, and keeps extra frames in a window around each shot (`shot_oversample_window_s` and `shot_oversample_every_s` in config). It looks for the cache at `<video_dir>/<stem>/detections.json.gz`, next to the video, or under `runs/<stem>/`. `--detections` points at a file directly.
 
 ### Roboflow
 
 1. New project, type Object Detection.
 2. Upload the JPEGs from `frames/`.
-3. Add the three classes above. The order does not matter to Receipts.
+3. Add the three classes above. The order does not matter to Instants.
 4. Annotate, generate a version, and export **YOLOv8** (or any YOLO txt export). You get `data.yaml`, `images/`, and `labels/`.
 
 ### CVAT
@@ -82,7 +82,7 @@ Draw the ball tight. The rim is the hoop, not the whole backboard. `frames/manif
 1. New project. Labels: `player`, `ball`, `rim`.
 2. New task. Upload the JPEGs.
 3. Export the task as **YOLO 1.1**.
-4. If the export has no `data.yaml`, write one. The numeric ids have to match the ids in the label txt files. Receipts reads the names back out of the trained weights, so this order is for Ultralytics, not for the box score.
+4. If the export has no `data.yaml`, write one. The numeric ids have to match the ids in the label txt files. Instants reads the names back out of the trained weights, so this order is for Ultralytics, not for the box score.
 
 ```yaml
 path: /absolute/path/to/dataset
@@ -99,7 +99,7 @@ Put a handful of clips in `val`. A split that is all one gym angle will not tell
 ## Training
 
 ```bash
-receipts train data.yaml
+Instants train data.yaml
 ```
 
 This is a thin Ultralytics wrapper. The defaults are for a small ball and a rim, and they refuse to flip the court:
@@ -112,7 +112,7 @@ This is a thin Ultralytics wrapper. The defaults are for a small ball and a rim,
 Weights land in `models/best.pt`. The Ultralytics run directory is `models/train/`. Override the base checkpoint or the length with `--model`, `--epochs`, and `--batch`. The starting point is `yolo11s.pt`.
 
 ```bash
-receipts frame game.mp4 --model models/best.pt --out runs/game
+Instants frame game.mp4 --model models/best.pt --out runs/game
 ```
 
 ## Eval
@@ -128,7 +128,7 @@ time_s,made,shooter_name
 `made` may be `1`/`0`, `true`/`false`, or `make`/`miss`. Names are compared case-insensitively through `players.json`, so two track ids that both say Jay count as Jay.
 
 ```bash
-receipts eval runs/game truth.csv
+Instants eval runs/game truth.csv
 ```
 
 The report is shot recall, shot precision, make/miss accuracy on the matched shots, and shooter accuracy on the matched shots. Misses and false positives are listed with timestamps so you can scrub `overlay.mp4`. The same report is written to `runs/game/eval.json`.
